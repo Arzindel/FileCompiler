@@ -74,7 +74,13 @@ class FileCompilerApp:
         vsb.grid(row=2, column=4, sticky='ns')
         self.tree.configure(yscrollcommand=vsb.set)
 
-        ttk.Button(frame, text="Export", command=self.export_file).grid(row=3, column=0, columnspan=4, pady=10)
+        # Add selection control buttons
+        button_frame = ttk.Frame(frame)
+        button_frame.grid(row=3, column=0, columnspan=4, pady=5)
+        
+        ttk.Button(button_frame, text="Select All", command=self.select_all).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Deselect All", command=self.deselect_all).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="Export", command=self.export_file).pack(side="left", padx=5)
 
     def browse_folder(self):
         folder = filedialog.askdirectory()
@@ -191,6 +197,65 @@ class FileCompilerApp:
         update_tree_label(item_id, new_state)
         update_children(item_id, new_state)
         update_parents(item_id)
+
+    def select_all(self):
+        """Select all items in the tree"""
+        for item_id, full_path in self.tree_items.items():
+            self.check_states[full_path] = True
+            self.update_tree_item_label(item_id, True)
+        
+        # Update parent states to reflect the changes
+        for item_id in self.tree_items:
+            self.update_parent_states(item_id)
+
+    def deselect_all(self):
+        """Deselect all items in the tree"""
+        for item_id, full_path in self.tree_items.items():
+            self.check_states[full_path] = False
+            self.update_tree_item_label(item_id, False)
+        
+        # Update parent states to reflect the changes
+        for item_id in self.tree_items:
+            self.update_parent_states(item_id)
+
+    def update_tree_item_label(self, item_id, state):
+        """Update the label of a single tree item"""
+        text = self.tree.item(item_id, "text")
+        name = text[4:] if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] ") else text
+        symbol = "[✓] " if state else "[ ] "
+        self.tree.item(item_id, text=symbol + name)
+
+    def update_parent_states(self, item_id):
+        """Update the state of parent items based on their children"""
+        parent_id = self.tree.parent(item_id)
+        if not parent_id:
+            return
+
+        all_children = self.tree.get_children(parent_id)
+        checked = 0
+        total = 0
+
+        for child in all_children:
+            path = self.tree_items.get(child)
+            if path is not None:
+                total += 1
+                if self.check_states.get(path, False):
+                    checked += 1
+
+        parent_path = self.tree_items.get(parent_id)
+        if parent_path:
+            if checked == total:
+                self.check_states[parent_path] = True
+                self.update_tree_item_label(parent_id, True)
+            elif checked == 0:
+                self.check_states[parent_path] = False
+                self.update_tree_item_label(parent_id, False)
+            else:
+                self.check_states[parent_path] = None
+                text = self.tree.item(parent_id, "text")[4:]
+                self.tree.item(parent_id, text="[~] " + text)
+
+        self.update_parent_states(parent_id)
 
     def get_selected_files(self):
         return [
