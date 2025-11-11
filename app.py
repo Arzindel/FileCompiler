@@ -1,6 +1,6 @@
 import os
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
+from tkinter import ttk, filedialog, messagebox, font
 from datetime import datetime
 
 EXCLUDED_NAMES = ["prompt.txt"]
@@ -40,47 +40,113 @@ class FileCompilerApp:
     def __init__(self, root):
         self.root = root
         self.root.title("File Compiler")
+        self.root.configure(bg='#f0f0f0')
+        
+        # Configure styles
+        self.setup_styles()
+        
         self.path_var = tk.StringVar()
         self.export_path_var = tk.StringVar()
         self.tree_items = {}      # item_id -> full path
         self.check_states = {}    # full path -> True/False
 
         self.setup_ui()
+    
+    def setup_styles(self):
+        """Configure modern styling for the application"""
+        self.style = ttk.Style()
+        self.style.theme_use('clam')
+        
+        # Configure button style
+        self.style.configure('Modern.TButton', 
+                           background='#4a90e2',
+                           foreground='white',
+                           borderwidth=0,
+                           focuscolor='none',
+                           font=('Segoe UI', 9, 'bold'))
+        self.style.map('Modern.TButton',
+                      background=[('active', '#357abd')])
+        
+        # Configure frame style
+        self.style.configure('Modern.TFrame', 
+                           background='#ffffff',
+                           relief='raised',
+                           borderwidth=1)
+        
+        # Configure label style
+        self.style.configure('Modern.TLabel',
+                           background='#f0f0f0',
+                           font=('Segoe UI', 10))
+        
+        # Configure treeview style
+        self.style.configure('Modern.Treeview',
+                           background='#ffffff',
+                           foreground='#333333',
+                           fieldbackground='#ffffff',
+                           borderwidth=1,
+                           font=('Consolas', 9))
+        self.style.configure('Modern.Treeview.Heading',
+                           background='#e8e8e8',
+                           foreground='#333333',
+                           font=('Segoe UI', 10, 'bold'))
 
     def setup_ui(self):
-        frame = ttk.Frame(self.root, padding=10)
-        frame.pack(fill="both", expand=True)
+        # Main container with padding
+        main_frame = ttk.Frame(self.root, padding="15", style='Modern.TFrame')
+        main_frame.pack(fill="both", expand=True)
 
-        ttk.Label(frame, text="Project Folder:").grid(row=0, column=0, sticky="w")
-        ttk.Entry(frame, textvariable=self.path_var, width=60).grid(row=0, column=1)
-        ttk.Button(frame, text="Browse", command=self.browse_folder).grid(row=0, column=2)
-        ttk.Button(frame, text="Fetch Files", command=self.fetch_files).grid(row=0, column=3)
+        # Title
+        title_label = tk.Label(main_frame, text="📁 File Compiler", 
+                              font=('Segoe UI', 16, 'bold'),
+                              bg='#ffffff', fg='#2c3e50')
+        title_label.grid(row=0, column=0, columnspan=4, pady=(0, 15))
 
-        ttk.Label(frame, text="Export To:").grid(row=1, column=0, sticky="w")
-        ttk.Entry(frame, textvariable=self.export_path_var, width=60).grid(row=1, column=1)
-        ttk.Button(frame, text="Browse", command=self.browse_export_folder).grid(row=1, column=2)
+        # Input section with better spacing
+        input_frame = ttk.Frame(main_frame, style='Modern.TFrame')
+        input_frame.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(0, 10))
+        input_frame.columnconfigure(1, weight=1)
 
-        self.tree = ttk.Treeview(frame, selectmode="none")
-        self.tree.grid(row=2, column=0, columnspan=4, sticky="nsew", pady=10)
+        ttk.Label(input_frame, text="📂 Project Folder:", style='Modern.TLabel').grid(row=0, column=0, sticky="w", padx=(0, 10))
+        path_entry = ttk.Entry(input_frame, textvariable=self.path_var, width=60, font=('Segoe UI', 10))
+        path_entry.grid(row=0, column=1, sticky="ew", padx=(0, 10))
+        ttk.Button(input_frame, text="Browse", command=self.browse_folder, style='Modern.TButton').grid(row=0, column=2, padx=(0, 5))
+        ttk.Button(input_frame, text="📋 Fetch Files", command=self.fetch_files, style='Modern.TButton').grid(row=0, column=3)
+
+        ttk.Label(input_frame, text="💾 Export To:", style='Modern.TLabel').grid(row=1, column=0, sticky="w", padx=(0, 10), pady=(10, 0))
+        export_entry = ttk.Entry(input_frame, textvariable=self.export_path_var, width=60, font=('Segoe UI', 10))
+        export_entry.grid(row=1, column=1, sticky="ew", padx=(0, 10), pady=(10, 0))
+        ttk.Button(input_frame, text="Browse", command=self.browse_export_folder, style='Modern.TButton').grid(row=1, column=2, pady=(10, 0))
+
+        # Treeview with modern styling
+        tree_frame = ttk.Frame(main_frame, style='Modern.TFrame')
+        tree_frame.grid(row=2, column=0, columnspan=4, sticky="nsew", pady=10)
+        tree_frame.rowconfigure(0, weight=1)
+        tree_frame.columnconfigure(0, weight=1)
+
+        self.tree = ttk.Treeview(tree_frame, selectmode="none", style='Modern.Treeview')
+        self.tree.grid(row=0, column=0, sticky="nsew")
         self.tree.bind("<Button-1>", self.toggle_checkbox)
-        self.tree.bind("<<TreeviewClose>>", lambda e: self.force_all_open())
+        # Remove the forced open behavior - allow folders to be collapsible
+        # self.tree.bind("<<TreeviewClose>>", lambda e: self.force_all_open())
 
-        self.tree.column("#0", anchor="w")
-        self.root.rowconfigure(2, weight=1)
-        frame.rowconfigure(2, weight=1)
-        frame.columnconfigure(1, weight=1)
+        self.tree.column("#0", anchor="w", width=300)
+        self.tree.heading("#0", text="📂 Files and Folders", anchor="w")
+        
+        main_frame.rowconfigure(2, weight=1)
+        main_frame.columnconfigure(0, weight=1)
 
-        vsb = ttk.Scrollbar(frame, orient="vertical", command=self.tree.yview)
-        vsb.grid(row=2, column=4, sticky='ns')
+        # Modern scrollbar
+        vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
+        vsb.grid(row=0, column=1, sticky='ns')
         self.tree.configure(yscrollcommand=vsb.set)
 
-        # Add selection control buttons
-        button_frame = ttk.Frame(frame)
-        button_frame.grid(row=3, column=0, columnspan=4, pady=5)
+        # Modern button frame with better styling
+        button_frame = ttk.Frame(main_frame, style='Modern.TFrame')
+        button_frame.grid(row=3, column=0, columnspan=4, pady=15)
         
-        ttk.Button(button_frame, text="Select All", command=self.select_all).pack(side="left", padx=5)
-        ttk.Button(button_frame, text="Deselect All", command=self.deselect_all).pack(side="left", padx=5)
-        ttk.Button(button_frame, text="Export", command=self.export_file).pack(side="left", padx=5)
+        ttk.Button(button_frame, text="✅ Select All", command=self.select_all, style='Modern.TButton').pack(side="left", padx=8)
+        ttk.Button(button_frame, text="❌ Deselect All", command=self.deselect_all, style='Modern.TButton').pack(side="left", padx=8)
+        ttk.Button(button_frame, text="📤 Export", command=self.export_file, style='Modern.TButton').pack(side="left", padx=8)
 
     def browse_folder(self):
         folder = filedialog.askdirectory()
@@ -112,25 +178,69 @@ class FileCompilerApp:
                 if os.path.isfile(full_path) and should_exclude_file(item):
                     continue
 
-                item_id = self.tree.insert(parent, "end", text="[✓] " + item, open=True)
+                # Add appropriate icons for folders and files
+                if os.path.isdir(full_path):
+                    icon = "📁"
+                    text = f"{icon} {item}"
+                    # Start with folders collapsed (open=False)
+                    item_id = self.tree.insert(parent, "end", text=text, open=False)
+                else:
+                    # Add file type icons
+                    ext = os.path.splitext(item)[1].lower()
+                    icon = self.get_file_icon(ext)
+                    text = f"[✓] {icon} {item}"
+                    item_id = self.tree.insert(parent, "end", text=text)
+                
                 self.tree_items[item_id] = full_path
                 self.check_states[full_path] = True
 
                 if os.path.isdir(full_path):
                     add_to_tree(full_path, item_id)
-                    self.tree.item(item_id, open=True)
+                    # Don't force folders open - let user control them
 
         add_to_tree(folder)
-        self.force_all_open()
+        # Remove the forced open call to allow collapsible folders
+        # self.force_all_open()
+    
+    def get_file_icon(self, ext):
+        """Return appropriate icon for file type"""
+        icon_map = {
+            '.py': '🐍',
+            '.js': '📜',
+            '.ts': '📘',
+            '.json': '📋',
+            '.html': '🌐',
+            '.css': '🎨',
+            '.sh': '⚡',
+            '.bat': '⚙️',
+            '.cmd': '⚙️',
+            '.java': '☕',
+            '.c': '⚡',
+            '.cpp': '⚡',
+            '.md': '📝',
+            '.txt': '📄',
+            '.yml': '📄',
+            '.yaml': '📄',
+            '.xml': '📄',
+            '.csv': '📊',
+            '.sql': '🗃️',
+            '.gitignore': '🚫',
+            '.env': '🔐',
+            '.config': '⚙️',
+            '.lock': '🔒',
+            '.log': '📋',
+            '.tmp': '🗑️',
+            '.cache': '🗑️'
+        }
+        return icon_map.get(ext, '📄')
 
     def force_all_open(self):
-        for item_id in self.tree.get_children(""):
-            self.expand_all(item_id)
+        # This method is no longer needed since we want collapsible folders
+        pass
 
     def expand_all(self, item_id):
-        self.tree.item(item_id, open=True)
-        for child_id in self.tree.get_children(item_id):
-            self.expand_all(child_id)
+        # This method is no longer needed since we want collapsible folders
+        pass
 
     def toggle_checkbox(self, event):
         region = self.tree.identify("region", event.x, event.y)
@@ -145,15 +255,32 @@ class FileCompilerApp:
         if full_path is None:
             return
 
+        # Check if it's a directory (starts with 📁) - don't toggle checkboxes for folders
+        text = self.tree.item(item_id, "text")
+        if text.startswith("📁"):
+            return
+
         current = self.check_states.get(full_path, False)
         new_state = not current
         self.check_states[full_path] = new_state
 
         def update_tree_label(item_id, state):
             text = self.tree.item(item_id, "text")
-            name = text[4:] if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] ") else text
+            # Extract the icon and name from the current text
+            if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] "):
+                parts = text.split(" ", 2)
+                if len(parts) >= 3:
+                    icon = parts[1] if parts[1].startswith('📄') or parts[1].startswith('🐍') or parts[1].startswith('📜') else ''
+                    name = parts[2] if len(parts) > 2 else ''
+                else:
+                    icon = ''
+                    name = text[4:]
+            else:
+                icon = ''
+                name = text
+            
             symbol = "[✓] " if state else "[ ] "
-            self.tree.item(item_id, text=symbol + name)
+            self.tree.item(item_id, text=f"{symbol}{icon} {name}" if icon else f"{symbol}{name}")
 
         def update_children(item_id, state):
             for child_id in self.tree.get_children(item_id):
@@ -189,8 +316,19 @@ class FileCompilerApp:
                     update_tree_label(parent_id, False)
                 else:
                     self.check_states[parent_path] = None
-                    text = self.tree.item(parent_id, "text")[4:]
-                    self.tree.item(parent_id, text="[~] " + text)
+                    text = self.tree.item(parent_id, "text")
+                    if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] "):
+                        parts = text.split(" ", 2)
+                        if len(parts) >= 3:
+                            icon = parts[1] if parts[1].startswith('📄') or parts[1].startswith('🐍') or parts[1].startswith('📜') else ''
+                            name = parts[2] if len(parts) > 2 else ''
+                        else:
+                            icon = ''
+                            name = text[4:]
+                    else:
+                        icon = ''
+                        name = text
+                    self.tree.item(parent_id, text=f"[~] {icon} {name}" if icon else f"[~] {name}")
 
             update_parents(parent_id)
 
@@ -221,9 +359,21 @@ class FileCompilerApp:
     def update_tree_item_label(self, item_id, state):
         """Update the label of a single tree item"""
         text = self.tree.item(item_id, "text")
-        name = text[4:] if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] ") else text
+        # Extract the icon and name from the current text
+        if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] "):
+            parts = text.split(" ", 2)
+            if len(parts) >= 3:
+                icon = parts[1] if parts[1].startswith('📄') or parts[1].startswith('🐍') or parts[1].startswith('📜') else ''
+                name = parts[2] if len(parts) > 2 else ''
+            else:
+                icon = ''
+                name = text[4:]
+        else:
+            icon = ''
+            name = text
+        
         symbol = "[✓] " if state else "[ ] "
-        self.tree.item(item_id, text=symbol + name)
+        self.tree.item(item_id, text=f"{symbol}{icon} {name}" if icon else f"{symbol}{name}")
 
     def update_parent_states(self, item_id):
         """Update the state of parent items based on their children"""
@@ -252,8 +402,19 @@ class FileCompilerApp:
                 self.update_tree_item_label(parent_id, False)
             else:
                 self.check_states[parent_path] = None
-                text = self.tree.item(parent_id, "text")[4:]
-                self.tree.item(parent_id, text="[~] " + text)
+                text = self.tree.item(parent_id, "text")
+                if text.startswith("[✓] ") or text.startswith("[ ] ") or text.startswith("[~] "):
+                    parts = text.split(" ", 2)
+                    if len(parts) >= 3:
+                        icon = parts[1] if parts[1].startswith('📄') or parts[1].startswith('🐍') or parts[1].startswith('📜') else ''
+                        name = parts[2] if len(parts) > 2 else ''
+                    else:
+                        icon = ''
+                        name = text[4:]
+                else:
+                    icon = ''
+                    name = text
+                self.tree.item(parent_id, text=f"[~] {icon} {name}" if icon else f"[~] {name}")
 
         self.update_parent_states(parent_id)
 
@@ -307,7 +468,10 @@ class FileCompilerApp:
 
 def run_app():
     root = tk.Tk()
-    root.geometry("900x700")
+    root.geometry("1000x750")
+    root.configure(bg='#f0f0f0')
+    # Set minimum window size
+    root.minsize(800, 600)
     FileCompilerApp(root)
     root.mainloop()
 
